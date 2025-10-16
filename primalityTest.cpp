@@ -28,7 +28,7 @@ uint512 random_512_generator(int bits){
 
   uint512 randomNumber = rng();
   if (bits < 512) {
-    uint512 mask = (uint512(1) << bits) - 1;  // keep only low `bits` bits
+    uint512 mask = (uint512(1) << bits) - 1;  // keep only low bits
     randomNumber &= mask;
   }
   return randomNumber;
@@ -60,7 +60,7 @@ uint512  power(uint512 a, uint512 p, uint512 n) {
   }
 
   return result;
-  }
+}
 
 
 //main function that executes a Monte Carlo randomic approach of the primality test on a 512 bits number
@@ -73,7 +73,7 @@ bool MC_PrimalityTest(uint512 n) {
     return true;
   }
 
-  // early exit economico per numeri pari
+  // early exit for even numbers to reduce noise in benchmarks
   if ((n & 1) == 0) {
     return false;
   }
