@@ -5,6 +5,7 @@
 #include <boost/random.hpp>
 #include <benchmark/benchmark.h>
 
+
 using namespace boost::multiprecision;
 using namespace boost::multiprecision::literals;
 using namespace boost::random;
@@ -18,20 +19,23 @@ using uint1024 = number<cpp_int_backend<1024, 1024, unsigned_magnitude, checked,
 //magari agiungiamo dei test dimostrando che i numeri generati hanno una distribuzione uniforme?
 typedef independent_bits_engine<mt19937, 512, uint512> random_512_engine;
 
-uint512 random_512_generator(int bits){
-  static random_512_engine rng;
+uint512 random_512_generator(int bits, bool require_exact_bits = false){
+  static  random_512_engine rng;   
   static bool seeded = false;
   if (!seeded) {
     rng.seed(mt19937::result_type(std::random_device{}()));
     seeded = true;
   }
+  if (bits <= 0) return 0;
 
-  uint512 randomNumber = rng();
+  uint512 x = rng();
   if (bits < 512) {
-    uint512 mask = (uint512(1) << bits) - 1;  // keep only low bits
-    randomNumber &= mask;
+    x &= ((uint512(1) << bits) - 1);        // uniform in [0, 2^bits - 1]
   }
-  return randomNumber;
+  if (require_exact_bits && bits > 0) {
+    x |= (uint512(1) << (bits - 1));        // ensure exact bit-length
+  }
+  return x;
 }
 
 
@@ -108,8 +112,7 @@ void MC_PrimalityTest_Benchmark_1(benchmark::State& state) {
     // forza dispari per evitare casi banali troppo frequenti
     if ((n & 1) == 0) n += 1;
     state.ResumeTiming();
-    benchmark::DoNotOptimize(n);
-    MC_PrimalityTest(n);
+    benchmark::DoNotOptimize(MC_PrimalityTest(n));
   }
   // Usa la bit-length come N per un fit di complessità più sensato
   state.SetComplexityN(bits);
@@ -124,8 +127,7 @@ void MC_PrimalityTest_Benchmark_2(benchmark::State& state) {
     // forza dispari per coerenza con il test di primalità
     if ((n & 1) == 0) n += 1;
     state.ResumeTiming();
-    benchmark::DoNotOptimize(n);
-    MC_PrimalityTest(n);
+    benchmark::DoNotOptimize(MC_PrimalityTest(n));
   }
   // Qui la metrica N è il range "log-scalato"
   state.SetComplexityN(range);
