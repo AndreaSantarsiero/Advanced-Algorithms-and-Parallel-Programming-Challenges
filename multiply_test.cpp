@@ -72,6 +72,7 @@ BENCHMARK(BigIntMultiply_Benchmark)
   // Run each case long enough to average out jitter (tweak as needed)
   ->MinTime(1.0)
   // Multiple repetitions give tighter confidence intervals and lower RMS
+  ->Complexity(benchmark::BigO::oNSquared) 
   
   ->ReportAggregatesOnly(true)
   // Process CPU time is less sensitive to scheduling pauses than wall time
