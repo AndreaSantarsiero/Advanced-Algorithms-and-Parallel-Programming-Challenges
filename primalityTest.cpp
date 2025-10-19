@@ -19,16 +19,21 @@ using uint1024 = number<cpp_int_backend<1024, 1024, unsigned_magnitude, checked,
 //magari agiungiamo dei test dimostrando che i numeri generati hanno una distribuzione uniforme?
 typedef independent_bits_engine<mt19937, 512, uint512> random_512_engine;
 
-uint512 random_512_generator(int bits, bool require_exact_bits = false){
-  static  random_512_engine rng;   
+// new: single global engine and seeding helper so distributions can be used reliably
+static random_512_engine global_rng;
+static void ensure_global_rng_seeded() {
   static bool seeded = false;
   if (!seeded) {
-    rng.seed(mt19937::result_type(std::random_device{}()));
+    global_rng.seed(mt19937::result_type(std::random_device{}()));
     seeded = true;
   }
+}
+
+uint512 random_512_generator(int bits, bool require_exact_bits = false){
+  ensure_global_rng_seeded();
   if (bits <= 0) return 0;
 
-  uint512 x = rng();
+  uint512 x = global_rng();
   if (bits < 512) {
     x &= ((uint512(1) << bits) - 1);        // uniform in [0, 2^bits - 1]
   }
@@ -38,6 +43,13 @@ uint512 random_512_generator(int bits, bool require_exact_bits = false){
   return x;
 }
 
+// new: draw uniformly from inclusive range [lo, hi] using Boost's uniform_int_distribution
+uint512 uniform_inclusive(uint512 lo, uint512 hi) {
+  if (lo > hi) std::swap(lo, hi);
+  ensure_global_rng_seeded();
+  boost::random::uniform_int_distribution<uint512> dist(lo, hi); // inclusive
+  return dist(global_rng);
+}
 
 
 bool isProbablyPrime;
@@ -77,7 +89,7 @@ bool MC_PrimalityTest(uint512 n) {
     return true;
   }
 
-  // early exit for even numbers to reduce noise in benchmarks
+  // early exit with even numbers (common practice to avoid noise during primality test benchmarks)
   if ((n & 1) == 0) {
     return false;
   }
@@ -85,10 +97,8 @@ bool MC_PrimalityTest(uint512 n) {
   isProbablyPrime = true;
   int bits = static_cast<int>(msb(n)) + 1;
 
-  uint512 a;
-  do {
-    a = random_512_generator(bits);
-  } while (a < 2 || a > n - 2);
+  // sample a uniformly in the requested inclusive range [2, n-1]
+  uint512 a = uniform_inclusive(uint512(2), n - uint512(1));
 
   uint512 result = power(a, n-1, n);
 
@@ -103,47 +113,64 @@ bool MC_PrimalityTest(uint512 n) {
 }
 
 
-//creating fuctions that incapsulate MC_PrimalityTest to execute multiple benchmarks using Google Benchmark library
-void MC_PrimalityTest_Benchmark_1(benchmark::State& state) {
-  int bits = static_cast<int>(state.range(0));
+
+static void MC_PrimalityTest_Benchmark_1(benchmark::State& state) {
+  const int bits = static_cast<int>(state.range(0));
+
   for (auto _ : state) {
+    // prepare input outside timing (single sample per iteration)
     state.PauseTiming();
-    uint512 n = random_512_generator(bits);
-    // forza dispari per evitare casi banali troppo frequenti
-    if ((n & 1) == 0) n += 1;
+    uint512 n = random_512_generator(bits, /*require_exact_bits=*/true);
+    if ((n & 1) == 0) n += 1;                 // force odd
     state.ResumeTiming();
+
+    // run single test inside timing
     benchmark::DoNotOptimize(MC_PrimalityTest(n));
   }
-  // Usa la bit-length come N per un fit di complessità più sensato
+
+  // Complexity is a function of bit-length
   state.SetComplexityN(bits);
 }
 
+
 void MC_PrimalityTest_Benchmark_2(benchmark::State& state) {
   uint32_t range = static_cast<int>(state.range(0));
+  const int bits = std::max(1, int(std::log2(double(range))) + 1);
+
   for (auto _ : state) {
+    // prepare input outside timing (single sample per iteration)
     state.PauseTiming();
-    int bits = std::max(1, int(std::log2(double(range))) + 1);
     uint512 n = random_512_generator(bits);
-    // forza dispari per coerenza con il test di primalità
-    if ((n & 1) == 0) n += 1;
+    if ((n & 1) == 0) n += 1; // force odd
     state.ResumeTiming();
+
+    // run single test inside timing
     benchmark::DoNotOptimize(MC_PrimalityTest(n));
   }
-  // Qui la metrica N è il range "log-scalato"
   state.SetComplexityN(range);
 }
 
 
 //testing complexity related to the number of bits
 BENCHMARK(MC_PrimalityTest_Benchmark_1)
-  ->DenseRange(16, 512, 16)
+  ->DenseRange(400, 512, 2)
   ->Complexity()
+  ->MinTime(1.5)
+  ->Complexity(benchmark::BigO::oNCubed)
+  ->MeasureProcessCPUTime()
+  ->DisplayAggregatesOnly(true)
+  ->Repetitions(7);
+
+//testing complexity related to the number of bits (small num of bits)
+BENCHMARK(MC_PrimalityTest_Benchmark_1)
+  ->DenseRange(32, 64, 1)
+  ->Complexity()
+  ->MinTime(1.5)
+  ->Complexity(benchmark::BigO::oN)
+  ->Repetitions(7)
+  ->MeasureProcessCPUTime()
   ->DisplayAggregatesOnly(true);
 
-//testing complexity related to the number itself
-BENCHMARK(MC_PrimalityTest_Benchmark_2)
-  ->DenseRange(5, 4294967295, 134217728)
-  ->Complexity()
-  ->DisplayAggregatesOnly(true);
+
 
 BENCHMARK_MAIN();
