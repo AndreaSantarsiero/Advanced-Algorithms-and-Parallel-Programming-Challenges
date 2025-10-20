@@ -1,13 +1,15 @@
-#include <iostream>
+#include <iostream>  
 #include <random>
 #include <boost/multiprecision/cpp_int.hpp>
 #include <boost/random.hpp>
 #include <benchmark/benchmark.h>
 
+
 using namespace boost::multiprecision;
 using namespace boost::random;
 
-// types
+
+// defining types
 using uint512  = number<cpp_int_backend<512,512,unsigned_magnitude,checked,void>>;
 using uint1024 = number<cpp_int_backend<1024,1024,unsigned_magnitude,checked,void>>;
 
@@ -62,14 +64,10 @@ static void BigIntMultiply_Benchmark(benchmark::State& state){
 BENCHMARK(BigIntMultiply_Benchmark)
   ->DenseRange(500, 512, 2)
   ->Complexity()
-  // Run each case long enough to average out jitter (tweak as needed)
   ->MinTime(1.0)
-  // Multiple repetitions give tighter confidence intervals and lower RMS
   ->Complexity(benchmark::BigO::oNSquared)
   ->ReportAggregatesOnly(true)
-  // Process CPU time is less sensitive to scheduling pauses than wall time
   ->MeasureProcessCPUTime()
-  // use benchmark repetitions instead of an internal batch size
   ->Repetitions(5);
 
 BENCHMARK_MAIN();

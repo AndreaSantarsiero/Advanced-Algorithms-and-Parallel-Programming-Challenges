@@ -11,15 +11,14 @@ using namespace boost::multiprecision::literals;
 using namespace boost::random;
 
 
-//defining types
+// defining types
 using uint512 = number<cpp_int_backend<512, 512, unsigned_magnitude, checked, void>>;
 using uint1024 = number<cpp_int_backend<1024, 1024, unsigned_magnitude, checked, void>>;
 
-//official random generation approach showed on boost documentation (https://www.boost.org/doc/libs/1_89_0/libs/multiprecision/doc/html/boost_multiprecision/tut/random.html)
-//magari agiungiamo dei test dimostrando che i numeri generati hanno una distribuzione uniforme?
+// official random generation approach showed on boost documentation (https://www.boost.org/doc/libs/1_89_0/libs/multiprecision/doc/html/boost_multiprecision/tut/random.html)
 typedef independent_bits_engine<mt19937, 512, uint512> random_512_engine;
 
-// new: single global engine and seeding helper so distributions can be used reliably
+// single global engine and seeding helper so distributions can be used reliably
 static random_512_engine global_rng;
 static void ensure_global_rng_seeded() {
   static bool seeded = false;
@@ -43,13 +42,14 @@ uint512 random_512_generator(int bits, bool require_exact_bits = false){
   return x;
 }
 
-// new: draw uniformly from inclusive range [lo, hi] using Boost's uniform_int_distribution
+// draw uniformly from inclusive range [lo, hi] using Boost's uniform_int_distribution
 uint512 uniform_inclusive(uint512 lo, uint512 hi) {
   if (lo > hi) std::swap(lo, hi);
   ensure_global_rng_seeded();
   boost::random::uniform_int_distribution<uint512> dist(lo, hi); // inclusive
   return dist(global_rng);
 }
+
 
 
 bool isProbablyPrime;
@@ -154,7 +154,7 @@ void MC_PrimalityTest_Benchmark_2(benchmark::State& state) {
 
 //testing complexity related to the number of bits
 BENCHMARK(MC_PrimalityTest_Benchmark_1)
-  ->DenseRange(256, 512, 2)
+  ->DenseRange(64, 512, 4)
   ->Complexity()
   ->MinTime(1.0)
   ->MeasureProcessCPUTime()
