@@ -134,39 +134,38 @@ static void MC_PrimalityTest_Benchmark_1(benchmark::State& state) {
 
 
 void MC_PrimalityTest_Benchmark_2(benchmark::State& state) {
-  uint32_t range = static_cast<int>(state.range(0));
-  const int bits = std::max(1, int(std::log2(double(range))) + 1);
+  // use the actual range value as the number to test (no random sampling)
+  uint64_t value = static_cast<uint64_t>(state.range(0));
+  uint512 n = uint512(value);
+
+  // ensure valid test input: at least 2 and odd
+  if (n < 2) n = 2;
+  if ((n & 1) == 0) n += 1;
 
   for (auto _ : state) {
-    // prepare input outside timing (single sample per iteration)
-    state.PauseTiming();
-    uint512 n = random_512_generator(bits);
-    if ((n & 1) == 0) n += 1; // force odd
-    state.ResumeTiming();
-
-    // run single test inside timing
+    // run single test inside timing (no PauseTiming/ResumeTiming needed)
     benchmark::DoNotOptimize(MC_PrimalityTest(n));
   }
-  state.SetComplexityN(range);
+
+  // complexity is expressed in terms of the actual value used
+  state.SetComplexityN(value);
 }
 
 
 //testing complexity related to the number of bits
 BENCHMARK(MC_PrimalityTest_Benchmark_1)
-  ->DenseRange(400, 512, 2)
+  ->DenseRange(256, 512, 2)
   ->Complexity()
-  ->MinTime(1.5)
-  ->Complexity(benchmark::BigO::oNCubed)
+  ->MinTime(1.0)
   ->MeasureProcessCPUTime()
   ->DisplayAggregatesOnly(true)
-  ->Repetitions(7);
+  ->Repetitions(1);
 
 //testing complexity related to the number of bits (small num of bits)
 BENCHMARK(MC_PrimalityTest_Benchmark_1)
-  ->DenseRange(32, 64, 1)
+  ->DenseRange(1, 64, 1)
   ->Complexity()
-  ->MinTime(1.5)
-  ->Complexity(benchmark::BigO::oN)
+  ->MinTime(1.0)
   ->Repetitions(7)
   ->MeasureProcessCPUTime()
   ->DisplayAggregatesOnly(true);

@@ -55,12 +55,12 @@ static void BigIntMultiply_Benchmark(benchmark::State& state){
   }
 
   // complexity measured against "bits"
-  state.SetComplexityN(bits);
+  state.SetComplexityN(bits  );
 }
 
 
 BENCHMARK(BigIntMultiply_Benchmark)
-  ->DenseRange(256, 512, 2)
+  ->DenseRange(500, 512, 2)
   ->Complexity()
   // Run each case long enough to average out jitter (tweak as needed)
   ->MinTime(1.0)
@@ -70,6 +70,6 @@ BENCHMARK(BigIntMultiply_Benchmark)
   // Process CPU time is less sensitive to scheduling pauses than wall time
   ->MeasureProcessCPUTime()
   // use benchmark repetitions instead of an internal batch size
-  ->Repetitions(6);
+  ->Repetitions(5);
 
 BENCHMARK_MAIN();
