@@ -17,8 +17,10 @@ Requirements
 - Google Benchmark (headers and shared library)
 
 On Ubuntu/Debian:
+  ```bash
   sudo apt-get update
   sudo apt-get install -y libboost-multiprecision-dev libboost-random-dev libboost-dev
+  ```
 
 --------------------------------------------------------------------------------
 Benchmarks (Summary)
@@ -96,4 +98,5 @@ License and Credits
 --------------------------------------------------------------------------------
 - Boost: https://www.boost.org/
 - Google Benchmark: https://github.com/google/benchmark
+
 - This repository: academic use for Monte Carlo primality testing and performance measurement.
