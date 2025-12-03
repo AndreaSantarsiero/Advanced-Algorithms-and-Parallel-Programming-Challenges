@@ -1,4 +1,4 @@
-# AAPP Primality Test (Monte Carlo)
+# Advanced Algorithms: Primality Test (Monte Carlo)
 
 This repository contains a Monte Carlo–style primality test implemented in C++,
 following the course pseudocode (recursive modular exponentiation with an internal
