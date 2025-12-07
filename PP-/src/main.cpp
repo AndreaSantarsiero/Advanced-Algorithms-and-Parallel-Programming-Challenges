@@ -11,7 +11,10 @@ extern "C" {
 #include "mpi_error_check.h"
 }
 
+
+
 int main(int argc, char* argv[]) {
+
   // initialize the MPI environment
   int provided_thread_level;
   const int rc_init = MPI_Init_thread(&argc, &argv, MPI_THREAD_SINGLE, &provided_thread_level);
@@ -21,6 +24,8 @@ int main(int argc, char* argv[]) {
     std::cerr << "Out of curiosity, which implementation are you using?" << std::endl;
     return EXIT_FAILURE;
   }
+
+
 
   //==---------------------------------------------------------------------------------------------------==//
   // DATA GENERATION PHASE
@@ -52,6 +57,8 @@ int main(int argc, char* argv[]) {
     data = chem::generate_data(num_data);
   }
 
+
+
   //==---------------------------------------------------------------------------------------------------==//
   // COMPUTATION PHASE
   //==---------------------------------------------------------------------------------------------------==//
@@ -60,6 +67,8 @@ int main(int argc, char* argv[]) {
   // reference data and check if they remain the same while changing the number of processes
 
   for (auto& molecule: data) { chem::score(molecule); }
+
+
 
   //==---------------------------------------------------------------------------------------------------==//
   // REDUCTION PHASE
@@ -75,6 +84,8 @@ int main(int argc, char* argv[]) {
                     std::end(data)); // lower indexes better molecules
   if (data.size() > num_output)
     data.resize(num_output);
+
+
 
   //==---------------------------------------------------------------------------------------------------==//
   // OUTPUT PHASE
