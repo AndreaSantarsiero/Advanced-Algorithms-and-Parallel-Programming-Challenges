@@ -86,7 +86,7 @@ int main(int argc, char* argv[]) {
   const int rc_bcast = MPI_Bcast(&local_count, 1, MPI_INT, 0, MPI_COMM_WORLD);
   exit_on_fail(rc_bcast);
 
-  // Allocate local storage for each process
+  // Allocate a local_data vector for each process
   auto local_data = std::vector<chem::molecule>(local_count);
 
 
@@ -111,8 +111,10 @@ int main(int argc, char* argv[]) {
   exit_on_fail(rc_scatter);
 
 
-  // Each process computes the score for its local molecules
-  for (auto& molecule: local_data) { chem::score(molecule); }
+  // Each process computes the score for its molecules
+  for (auto& molecule: local_data) { 
+    chem::score(molecule); 
+  }
 
 
 
@@ -124,7 +126,7 @@ int main(int argc, char* argv[]) {
   // and collect in one process the global optimal 1% of molecules. In this skeleton application is trivial
   // since the process with rank 0 has already all the data.
 
-  // Calculating and broadcasting num_output value (1% of global molecules, at least 1)
+  // Calculating and broadcasting num_output value (1% of global number of molecules, at least 1)
   int num_output = 0;
   if (world_rank == 0) {
     num_output = std::max(static_cast<int>(static_cast<float>(global_count) * 0.01), 1);
@@ -134,12 +136,12 @@ int main(int argc, char* argv[]) {
 
 
   // Every process selects its local num_output best molecules
-  std::size_t local_k = std::min(static_cast<std::size_t>(num_output), local_data.size());
-  if (local_k > 0) {
+  std::size_t local_top = std::min(static_cast<std::size_t>(num_output), local_data.size());
+  if (local_top > 0) {
     std::partial_sort(std::begin(local_data),
-                      std::begin(local_data) + local_k,
+                      std::begin(local_data) + local_top,
                       std::end(local_data)); // lower indexes better molecules
-    local_data.resize(local_k);
+    local_data.resize(local_top);
   } else {
     local_data.clear();
   }
@@ -178,8 +180,8 @@ int main(int argc, char* argv[]) {
 
         // Join the received data with the local one and select the best num_output molecules
         local_data.insert(local_data.end(), recv_buf.begin(), recv_buf.end());
-        std::size_t new_k =
-            std::min(static_cast<std::size_t>(num_output), local_data.size());
+        std::size_t new_k = std::min(static_cast<std::size_t>(num_output), local_data.size());
+        
         if (new_k > 0) {
           std::partial_sort(std::begin(local_data),
                             std::begin(local_data) + new_k,
@@ -221,6 +223,10 @@ int main(int argc, char* argv[]) {
   //==---------------------------------------------------------------------------------------------------==//
   // The process with the output must call this function to display the data. The validator will use those
   // lines to check whether the application provides the correct answer.
+
+  // Sincronize all processes before printing the output
+  std::cout << std::flush;
+  MPI_Barrier(MPI_COMM_WORLD);
 
   if (world_rank == 0) {
     print_data(local_data);
