@@ -11,7 +11,7 @@ extern "C" {
 namespace chem {
   void score(molecule& mol) {
     // "compute" the score
-    static auto generator = std::mt19937{mol.id};
+    auto generator = std::mt19937{mol.id};
     auto dist             = std::uniform_real_distribution<float>{0.0f, 10.0f};
     mol.score             = dist(generator);
 
