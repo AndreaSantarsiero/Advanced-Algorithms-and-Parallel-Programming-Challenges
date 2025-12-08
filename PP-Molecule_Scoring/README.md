@@ -134,7 +134,7 @@ Usage pattern (serial idea):
 ```bash
 ./main num_data
 # or
-mpirun -np 1 ./main num_data
+mpirun  --use-hwthread-cpus -np 1 ./main num_data
 ```
 
 Here, `num_data` must be a positive integer. The challenge also states that `num_data` is a multiple of the number of processes you will run with MPI.
@@ -143,7 +143,7 @@ Here, `num_data` must be a positive integer. The challenge also states that `num
 
 To exploit parallelism, run the executable with `mpirun` (or `mpiexec`) and specify the number of processes `P`:
 ```bash
-mpirun -np P ./main num_data
+mpirun  --use-hwthread-cpus -np P ./main num_data
 ```
 
 Where:
@@ -154,7 +154,7 @@ Where:
 Example:
 ```bash
 # Run with 4 MPI processes and 100000 molecules
-mpirun -np 4 ./main 100000
+mpirun  --use-hwthread-cpus -np 4 ./main 100000
 ```
 
 Behind the scenes:
