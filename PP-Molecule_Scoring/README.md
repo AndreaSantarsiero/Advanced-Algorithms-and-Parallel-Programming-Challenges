@@ -79,9 +79,10 @@ You need the following tools installed on your system (Ubuntu):
 - An MPI implementation (e.g., MPICH or Open MPI).
 
 On Ubuntu you can install them with:
-
-    sudo apt update
-    sudo apt install g++ cmake mpich
+```bash
+sudo apt update
+sudo apt install g++ cmake mpich
+```
 
 (Alternatively, you can install Open MPI with suitable packages, e.g., openmpi-bin and libopenmpi-dev.)
 
@@ -91,42 +92,33 @@ On Ubuntu you can install them with:
 
 1. Clone or place the project in a directory of your choice, and move into the project root (where `CMakeLists.txt` is located).
 
-   Example:
-
-       cd /path/to/Advanced-Algorithms-and-Parallel-Programming-Challenges/PP-
-
 2. Create a separate build directory (out-of-source build is recommended):
-
-       mkdir -p build
-       cd build
+   ```bash
+   mkdir -p build
+   cd build
+   ```
 
 3. Configure the project with CMake:
 
    - Default build type:
-
-         cmake ..
+      ```bash
+      cmake ..
+      ```
 
    - Or explicitly:
-
-         cmake -DCMAKE_BUILD_TYPE=Release ..
-         # or
-         cmake -DCMAKE_BUILD_TYPE=Debug ..
+      ```bash
+      cmake -DCMAKE_BUILD_TYPE=Release ..
+      # or
+      cmake -DCMAKE_BUILD_TYPE=Debug ..
+      ```
 
 4. Build the project:
-
-       cmake --build .
-
-   or equivalently:
-
-       make -j$(nproc)
+   ```bash
+   cmake --build .
+   ```
 
 If everything is successful, this will produce an executable (the exact name is defined in `CMakeLists.txt`, typically via an `add_executable` line). You can inspect `CMakeLists.txt` or list the `build` directory to find the produced binary.
-
-Example:
-
-    ls
-
-Look for the compiled executable (for example `pp_challenge`, `main`, or another project-specific name).
+In the following commands, we will assume that the executable is named `main`.
 
 ---
 
@@ -139,16 +131,20 @@ The program expects one mandatory command-line argument:
 - `num_data`: number of molecules to generate and process.
 
 Usage pattern (serial idea):
-
-    ./program_name num_data
+```bash
+./main num_data
+# or
+mpirun -np 1 ./main num_data
+```
 
 Here, `num_data` must be a positive integer. The challenge also states that `num_data` is a multiple of the number of processes you will run with MPI.
 
 ### Running with MPI
 
 To exploit parallelism, run the executable with `mpirun` (or `mpiexec`) and specify the number of processes `P`:
-
-    mpirun -np P ./program_name num_data
+```bash
+mpirun -np P ./main num_data
+```
 
 Where:
 
@@ -156,9 +152,10 @@ Where:
 - `num_data` is the total number of molecules to generate.
 
 Example:
-
-    # Run with 4 MPI processes and 100000 molecules
-    mpirun -np 4 ./program_name 100000
+```bash
+# Run with 4 MPI processes and 100000 molecules
+mpirun -np 4 ./main 100000
+```
 
 Behind the scenes:
 
