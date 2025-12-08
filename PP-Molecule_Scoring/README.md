@@ -2,211 +2,238 @@
 
 ## Overview
 
-The goal of this project is to take a serial C++ program that scores a collection of molecules and select the best 1% of them, and turn it into a parallel MPI application that distributes the work across multiple processes.
+The goal of this project is to turn a serial C++ program that scores a collection of molecules and selects the best 1% of them into a parallel MPI application that distributes the work across multiple processes.
 
 You are given:
+
 - A data generator that creates a collection of `chem::molecule` objects.
 - A scoring routine `chem::score(molecule)` that assigns a score to each molecule.
 - A printing function `print_data(data)` used by the validator.
-- An MPI-based main program skeleton that you must complete by adding the appropriate data distribution and reduction logic.
+- An MPI-based main program skeleton in which you must add:
+  - data distribution across processes, and
+  - a reduction step that finds the global top 1% of molecules.
 
-The challenge focuses on:
-- Understanding the MPI execution model (multiple processes with separate memory spaces).
-- Distributing data among processes.
-- Performing a parallel computation.
-- Collecting and reducing results to obtain the global top 1% of molecules.
+The serial reference program:
+
+1. Rank 0 generates `N` molecules.
+2. Rank 0 computes a score for each molecule.
+3. It computes `num_output = max(1, floor(0.01 * N))`.
+4. It uses `std::partial_sort` to keep the best `num_output` molecules.
+5. It prints them with `print_data(data)`.
+
+The parallel solution must produce **exactly the same set of molecules, in the same order**, regardless of the number of MPI processes (as long as the input size is a multiple of the number of processes).
 
 ---
 
-## Problem Description (High-Level)
+## How the Implemented Solution Works
 
-1. Rank 0 (the process with `world_rank == 0`) generates a dataset:
-   - The total number of molecules `N` is read from the command line:
-     - `argv[1]` is parsed as the number of molecules.
-   - A call to `chem::generate_data(num_data)` creates a `std::vector<chem::molecule>`.
+This section describes the main steps of the parallel algorithm implemented in `main.cpp`.
 
-2. Only rank 0 initially has all the molecules. All other ranks start with an empty dataset.
+1. Data generation (rank 0)
 
-3. Your task is to design and implement an MPI-based parallelization where:
-   - The dataset is **distributed** among all processes.
-   - Each process computes scores for **only its subset** of molecules using `chem::score`.
-   - The results are then **combined** so that one process (typically rank 0) can determine the global **top 1%** of all molecules.
+   - Rank 0:
+     - parses `num_data` from the command line,
+     - calls `chem::generate_data(num_data)`,
+     - obtains a vector `data` with `N = num_data` molecules.
+   - Other ranks start with an empty `data`.
 
-4. A key assumption (given by the challenge):
-   - The total number of molecules `N` is a **multiple of the number of MPI processes**.
-   - This simplifies the distribution: each process can handle exactly `N / P` molecules, where `P` is the total number of processes.
+2. Data distribution (scatter)
 
-5. The final result:
-   - One process (typically rank 0) must hold the globally best 1% of molecules.
-   - This process calls `print_data(data)` to output the selected molecules.
-   - The validator reads this output to verify correctness.
+   - Rank 0 computes:
+     - `global_count = data.size()` (which is `N`),
+     - `local_count = global_count / world_size`.
+   - It is assumed that `num_data` is a multiple of the number of processes (`world_size`), so `local_count` is an integer.
+   - Each process allocates a local vector `local_data` of size `local_count`.
+   - `MPI_Scatter` is used (with `MPI_BYTE`) to distribute the molecules:
+     - rank 0 sends `local_count` molecules to each process,
+     - each process receives a contiguous subarray of the original `data`.
+   - The union of all `local_data` across processes is exactly the original `data`.
 
-Important: the “1%” refers to **1% of the total number of molecules**, not 1% per process. Even though intermediate steps may use local top-1% selections to reduce communication, the final selection must reflect the global ranking across all molecules.
+3. Local scoring
+
+   - Each process scores its own local molecules.
+   - After this, every molecule in the global dataset has been scored exactly once, just like in the serial version.
+
+4. Global top-1% size
+
+   - Rank 0 computes `num_output` value and broadcast it to all ranks with `MPI_Bcast`, so every process knows how many global candidates must be kept.
+
+5. Local top-k selection
+
+   - Each process keeps at most `num_output` local candidates.
+   - This yields the best (according to `chem::molecule` ordering) `local_k` molecules on each rank.
+   - This step does not lose any potential global top-1% candidate, because no process can contribute more than `num_output` molecules to the global top `num_output`.
+
+6. Tree reduction (tournament on top-k)
+
+   - The processes perform a tree-shaped reduction using `MPI_Send` and `MPI_Recv`:
+     - step = 1: ranks 1 -> 0, 3 -> 2, 5 -> 4, ...
+     - step = 2: 2 -> 0, 6 -> 4, ...
+     - step = 4: 4 -> 0, ...
+   - At each step:
+     - “Sender” ranks send:
+       - first the number of candidates they hold,
+       - then the corresponding `chem::molecule` array.
+     - “Receiver” ranks:
+       - receive the vector from their partner,
+       - merge it with their own `local_data`,
+       - run `partial_sort` again to keep only the best `num_output` molecules.
+   - Ranks that send at a given step exit the loop for subsequent steps.
+   - Ranks that do not have a valid partner in a given step simply do nothing in that step.
+   - This scheme works correctly even if the number of processes is not a power of 2.
+
+   Effectively, this implements a global:
+     top_k(all molecules)
+   by repeatedly merging and re-selecting top-k sets. The final set of candidates on rank 0 is exactly the same as running a single `partial_sort` on the full dataset, as done in the serial reference code.
+
+7. Final output
+
+   - A barrier ensures all processes are synchronized before printing.
+   - Only rank 0 prints the data.
+   - At this point, `local_data` on rank 0 contains the global best 1% of molecules, in the same order as the serial reference implementation.
 
 ---
 
 ## Repository Layout
 
-Typical structure of this challenge repository:
+The repository is structured as follows:
 
 - `CMakeLists.txt`  
   Top-level CMake configuration file used to configure and build the project.
 
 - `src/`  
-  Contains all source files, including:
-  - `main.cpp` – MPI skeleton with:
-    - MPI initialization and finalization.
-    - Data generation on rank 0.
-    - Placeholders / comments indicating where to:
-      - Distribute the data.
-      - Perform local computation.
-      - Collect and reduce results.
-  - `data.hpp` / `data.cpp` – definitions and functions related to `chem::molecule`, data generation (`chem::generate_data`), and printing (`print_data`).
-  - `process.hpp` / `process.cpp` – may contain utilities or abstractions related to the MPI processes and their work distribution.
-  - `mpi_error_check.h` / `mpi_error_check.c` – helper functions to check MPI error codes and abort cleanly on failure.
-
-- `README.md`  
-  This file.
+  Contains all the source files:
+  - `main.cpp`  
+    The MPI-based implementation:
+      - Initializes and finalizes MPI.
+      - Generates data on rank 0.
+      - Distributes molecules among processes.
+      - Computes scores locally.
+      - Runs the tree reduction to compute the global top 1%.
+      - Prints the final result on rank 0.
+  - `data.hpp` / `data.cpp`  
+    Definitions related to `chem::molecule`, data generation (`chem::generate_data`), and the output routine (`print_data`).
+  - `process.hpp` / `process.cpp`  
+    Utilities or abstractions used by the main program to work with processes and possibly debug or trace the computation.
+  - `mpi_error_check.h` / `mpi_error_check.c`  
+    Helper functions that wrap MPI calls, check their return codes, and abort cleanly in case of errors.
 
 ---
 
 ## Prerequisites
 
-You need the following tools installed on your system (Ubuntu):
+You need the following tools installed on your system (example: Ubuntu):
 
 - A C++ compiler (e.g., `g++`).
 - CMake.
 - An MPI implementation (e.g., MPICH or Open MPI).
 
-On Ubuntu you can install them with:
+On Ubuntu you can install a typical setup with:
 ```bash
 sudo apt update
 sudo apt install g++ cmake mpich
 ```
 
-(Alternatively, you can install Open MPI with suitable packages, e.g., openmpi-bin and libopenmpi-dev.)
+(Alternatively, you can install Open MPI with packages such as `openmpi-bin` and `libopenmpi-dev`.)
 
 ---
 
 ## Building the Project with CMake
 
-1. Clone or place the project in a directory of your choice, and move into the project root (where `CMakeLists.txt` is located).
+From the project root (where `CMakeLists.txt` is located):
 
-2. Create a separate build directory (out-of-source build is recommended):
+1. Create and enter a build directory (out-of-source build):
    ```bash
    mkdir -p build
    cd build
    ```
 
-3. Configure the project with CMake:
+2. Configure the project with CMake:
+   ```bash
+   cmake ..
+   ```
 
-   - Default build type:
-      ```bash
-      cmake ..
-      ```
-
-   - Or explicitly:
-      ```bash
-      cmake -DCMAKE_BUILD_TYPE=Release ..
-      # or
-      cmake -DCMAKE_BUILD_TYPE=Debug ..
-      ```
-
-4. Build the project:
+3. Build the project:
    ```bash
    cmake --build .
    ```
 
-If everything is successful, this will produce an executable (the exact name is defined in `CMakeLists.txt`, typically via an `add_executable` line). You can inspect `CMakeLists.txt` or list the `build` directory to find the produced binary.
+If everything is successful, CMake will produce an executable (the exact name is defined in `CMakeLists.txt`, typically via an `add_executable` directive).  
+You can inspect `CMakeLists.txt` or list the `build` directory to find the generated binary.  
 In the following commands, we will assume that the executable is named `main`.
 
 ---
 
 ## Running the Program
 
-### Command-line Arguments
+### Command-line arguments
 
-The program expects one mandatory command-line argument:
+The program expects one mandatory argument:
 
-- `num_data`: number of molecules to generate and process.
+- `num_data`: total number of molecules to generate and process.
 
-Usage pattern (serial idea):
+Constraints:
+
+- `num_data` must be a positive integer.
+- For the parallel execution, `num_data` is assumed to be a multiple of the number of MPI processes.
+
+### Serial-style execution (single process)
+
+To run the reference behavior with a single MPI process:
 ```bash
-./main num_data
-# or
-mpirun  --use-hwthread-cpus -np 1 ./main num_data
+mpirun -np 1 ./main num_data
 ```
 
-Here, `num_data` must be a positive integer. The challenge also states that `num_data` is a multiple of the number of processes you will run with MPI.
+This mimics the serial version and is useful to generate reference outputs for correctness checks.
 
-### Running with MPI
+### Parallel execution with MPI
 
 To exploit parallelism, run the executable with `mpirun` (or `mpiexec`) and specify the number of processes `P`:
 ```bash
-mpirun  --use-hwthread-cpus -np P ./main num_data
+mpirun --use-hwthread-cpus -np P ./main num_data
 ```
 
 Where:
 
-- `P` is the total number of MPI processes (often chosen equal to the number of available cores).
+- `P` is the total number of MPI processes (often chosen ≤ number of hardware threads).
 - `num_data` is the total number of molecules to generate.
 
 Example:
 ```bash
 # Run with 4 MPI processes and 100000 molecules
-mpirun  --use-hwthread-cpus -np 4 ./main 100000
+mpirun --use-hwthread-cpus -np 4 ./main 100000
 ```
 
 Behind the scenes:
 
 - MPI starts `P` copies of your program.
-- Each copy obtains its rank via `MPI_Comm_rank(MPI_COMM_WORLD, &world_rank)`.
-- Rank 0 generates the full dataset, distributes it to all ranks, and later collects results.
-- All ranks compute scores for their subset of molecules.
-- After a reduction phase, rank 0 selects the global top 1% and prints them.
+- Each copy computes its rank via `MPI_Comm_rank(MPI_COMM_WORLD, &world_rank)`.
+- Rank 0 generates and scatters the full dataset.
+- All ranks score their subset of molecules.
+- The tree reduction collects and merges local top candidates into a global top 1%.
+- Rank 0 prints the final selection using `print_data`.
 
-The output printed by rank 0 is used by the validator to check whether your parallel implementation is correct.
-
----
-
-## What You Are Expected to Implement
-
-Within the provided MPI skeleton (mainly in `main.cpp` and possibly aided by helpers in `process.*`), you should:
-
-1. **Data Distribution**
-   - Starting from a `std::vector<chem::molecule>` that initially exists only on rank 0:
-     - Divide the data into `P` equal chunks (because the total number of molecules is a multiple of `P`).
-     - Send each chunk to its corresponding MPI process (including rank 0 itself).
-   - This can be done using MPI collective operations (like `MPI_Scatter`/`MPI_Scatterv`) or point-to-point communications (`MPI_Send`/`MPI_Recv`).
-
-2. **Parallel Scoring**
-   - Each process runs `chem::score(molecule)` over only its local subset of molecules.
-   - There is no shared memory: each process maintains its own vector with its assigned data.
-
-3. **Global Reduction for Top 1%**
-   - Each process computes a local selection of “best” molecules (e.g., local top candidates).
-   - These candidates are sent to a designated process (typically rank 0).
-   - Rank 0 combines all candidates and determines the global top 1%:
-     - The number of molecules selected is 1% of the total `num_data` (not 1% per process).
-     - A partial sort or another suitable selection algorithm is used to find the global best.
-
-4. **Final Output**
-   - The process holding the final global top 1% (typically rank 0) calls `print_data(data)` to print the results in the required format.
-   - Other processes do not print any result data, to keep the output clean for automatic validation.
+The output printed by rank 0 is used by the validator to check whether the parallel implementation is correct.
 
 ---
 
 ## Notes on Correctness and Validation
 
-- The challenge is designed so that, if you run the program serially (only rank 0 processing all molecules), you obtain a reference output.
-- When you parallelize the computation, you should still get exactly the same result for the same input `num_data`, regardless of the number of processes (as long as `num_data` is a multiple of the number of processes).
-- You can test correctness by comparing outputs (e.g., for the same `num_data`, compare the output from a single-process run and a multi-process run).
+- Running the program with a single process (`-np 1`) reproduces the serial reference behavior.
+- Running with multiple processes must give **exactly the same output** (same molecules, same order) for the same `num_data`, as long as `num_data` is a multiple of the number of processes.
+- You can test correctness by:
+  - running with `-np 1` and saving the output,
+  - running with `-np P` (e.g., 2, 4, 8, …),
+  - comparing the outputs; they should match.
 
 ---
 
 ## Key Takeaways
 
-- MPI uses **multiple processes** with independent memory spaces to achieve parallelism.
-- You must explicitly **communicate data** between processes using MPI calls.
-- The “number of processors” in MPI context usually means the **number of MPI processes** you launch with `mpirun -np`, not directly the physical CPU cores.
-- The “1%” in this challenge is a global concept: you want the best 1% of all molecules, not the best 1% per process.
+- MPI uses **multiple processes** with independent memory spaces; there is no implicit shared memory.
+- You must use MPI calls explicitly to:
+  - distribute data (e.g., `MPI_Scatter`),
+  - communicate and merge partial results (e.g., `MPI_Send`, `MPI_Recv`, `MPI_Bcast`).
+- The number of “processors” in MPI typically means the number of MPI processes (`-np`), not necessarily the physical cores.
+- The “1%” in this challenge is a **global** notion: you select the best 1% over all molecules, not 1% per process.
+- The parallel solution is designed so that its final result is identical to the serial reference implementation, but computed in a distributed way.
