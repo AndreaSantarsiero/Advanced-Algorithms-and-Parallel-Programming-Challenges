@@ -24,7 +24,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "Out of curiosity, which implementation are you using?" << std::endl;
     return EXIT_FAILURE;
   }
-  MPI_Datatype MPI_MOLECULE = create_molecule_MPI_type();
+  MPI_Datatype MPI_MOLECULE = chem::create_molecule_MPI_type();
 
 
 
