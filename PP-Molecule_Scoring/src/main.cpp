@@ -11,7 +11,7 @@ extern "C" {
 #include "mpi_error_check.h"
 }
 
-
+using namespace chem;
 
 int main(int argc, char* argv[]) {
 
@@ -24,7 +24,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "Out of curiosity, which implementation are you using?" << std::endl;
     return EXIT_FAILURE;
   }
-
+  MPI_Datatype MPI_MOLECULE= create_molecule_MPI_type();
 
 
 
@@ -102,10 +102,10 @@ int main(int argc, char* argv[]) {
   const int rc_scatter = MPI_Scatter(
       sendbuf,                      // sendbuf (only valid on root)
       bytes_per_proc,               // sendcount (in bytes)
-      MPI_BYTE,                     // sendtype
+      MPI_MOLECULE,                     // sendtype
       recvbuf,                      // recvbuf
       bytes_per_proc,               // recvcount (in bytes)
-      MPI_BYTE,                     // recvtype
+      MPI_MOLECULE,                     // recvtype
       0,                            // root
       MPI_COMM_WORLD);
   exit_on_fail(rc_scatter);
@@ -171,7 +171,7 @@ int main(int argc, char* argv[]) {
         std::vector<chem::molecule> recv_buf(static_cast<std::size_t>(recv_count));
         int rc_recv_buf = MPI_Recv(static_cast<void*>(recv_buf.data()),
                                    recv_count * static_cast<int>(sizeof(chem::molecule)),
-                                   MPI_BYTE,
+                                   MPI_MOLECULE,
                                    partner,
                                    1,
                                    MPI_COMM_WORLD,
@@ -204,7 +204,7 @@ int main(int argc, char* argv[]) {
 
       int rc_send_buf = MPI_Send(static_cast<void*>(local_data.data()),
                                  send_count * static_cast<int>(sizeof(chem::molecule)),
-                                 MPI_BYTE,
+                                 MPI_MOLECULE,
                                  partner,
                                  1,
                                  MPI_COMM_WORLD);
