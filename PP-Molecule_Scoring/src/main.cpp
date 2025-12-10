@@ -112,8 +112,8 @@ int main(int argc, char* argv[]) {
 
 
   // Each process computes the score for its molecules
-  for (auto& molecule: local_data) { 
-    chem::score(molecule); 
+  for (auto& molecule: local_data) {
+    chem::score(molecule);
   }
 
 
@@ -223,10 +223,6 @@ int main(int argc, char* argv[]) {
   //==---------------------------------------------------------------------------------------------------==//
   // The process with the output must call this function to display the data. The validator will use those
   // lines to check whether the application provides the correct answer.
-
-  // Sincronize all processes before printing the output
-  std::cout << std::flush;
-  MPI_Barrier(MPI_COMM_WORLD);
 
   if (world_rank == 0) {
     print_data(local_data);
