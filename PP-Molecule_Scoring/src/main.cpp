@@ -11,7 +11,7 @@ extern "C" {
 #include "mpi_error_check.h"
 }
 
-using namespace chem;
+
 
 int main(int argc, char* argv[]) {
 
@@ -24,7 +24,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "Out of curiosity, which implementation are you using?" << std::endl;
     return EXIT_FAILURE;
   }
-  MPI_Datatype MPI_MOLECULE= create_molecule_MPI_type();
+  MPI_Datatype MPI_MOLECULE = create_molecule_MPI_type();
 
 
 
@@ -91,7 +91,6 @@ int main(int argc, char* argv[]) {
 
 
   // Scatter the molecules from rank 0 to all processes
-  const int bytes_per_proc = local_count * static_cast<int>(sizeof(chem::molecule));
   void* recvbuf = static_cast<void*>(local_data.data());
   void* sendbuf = nullptr;
 
@@ -101,11 +100,11 @@ int main(int argc, char* argv[]) {
 
   const int rc_scatter = MPI_Scatter(
       sendbuf,                      // sendbuf (only valid on root)
-      bytes_per_proc,               // sendcount (in bytes)
-      MPI_MOLECULE,                     // sendtype
+      local_count,                  // sendcount (in molecules)
+      MPI_MOLECULE,                 // sendtype
       recvbuf,                      // recvbuf
-      bytes_per_proc,               // recvcount (in bytes)
-      MPI_MOLECULE,                     // recvtype
+      local_count,                  // recvcount (in molecules)
+      MPI_MOLECULE,                 // recvtype
       0,                            // root
       MPI_COMM_WORLD);
   exit_on_fail(rc_scatter);
@@ -170,7 +169,7 @@ int main(int argc, char* argv[]) {
 
         std::vector<chem::molecule> recv_buf(static_cast<std::size_t>(recv_count));
         int rc_recv_buf = MPI_Recv(static_cast<void*>(recv_buf.data()),
-                                   recv_count * static_cast<int>(sizeof(chem::molecule)),
+                                   recv_count,
                                    MPI_MOLECULE,
                                    partner,
                                    1,
@@ -203,7 +202,7 @@ int main(int argc, char* argv[]) {
       exit_on_fail(rc_send_cnt);
 
       int rc_send_buf = MPI_Send(static_cast<void*>(local_data.data()),
-                                 send_count * static_cast<int>(sizeof(chem::molecule)),
+                                 send_count,
                                  MPI_MOLECULE,
                                  partner,
                                  1,
