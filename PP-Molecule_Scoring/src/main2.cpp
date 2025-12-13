@@ -22,9 +22,7 @@ extern "C" void topk_merge(void* invec, void* inoutvec, int* len, MPI_Datatype* 
   // Two-pointer merge: pick best K from 2K candidates
   int i = 0, j = 0;
   while (result.size() < static_cast<size_t>(K)) {
-    // Compare and take the better one
-    // operator< means "a < b" is "a is worse than b"
-    if (a[i] < b[j]) {  // a[i] is better (higher score)
+    if (a[i] < b[j]) {  
       result.push_back(a[i++]);
     } else {
       result.push_back(b[j++]);
@@ -100,31 +98,41 @@ int main(int argc, char* argv[]) {
   int local_count = 0, global_count = 0;
   if (world_rank == 0) {
     global_count = static_cast<int>(data.size());
-    local_count = global_count / world_size;
   }
 
-  // Broadcast local_count value from rank 0 to all processes
-  const int rc_bcast = MPI_Bcast(&local_count, 1, MPI_INT, 0, MPI_COMM_WORLD);
-  exit_on_fail(rc_bcast);
+  // Broadcast global_count to all processes
+  int rc_bcast_global = MPI_Bcast(&global_count, 1, MPI_INT, 0, MPI_COMM_WORLD);
+  exit_on_fail(rc_bcast_global);
+
+  // Calculate counts for scatterv (non-uniform distribution)
+  std::vector<int> sendcounts(world_size);
+  std::vector<int> indexes(world_size);
+
+  int base_count = global_count / world_size;
+  int remainder = global_count % world_size;
+
+  for (int i = 0; i < world_size; i++) {
+    sendcounts[i] = base_count + (i < remainder ? 1 : 0);
+   indexes[i] = (i == 0) ? 0 : indexes[i-1] + sendcounts[i-1];
+  }
+
+  local_count = sendcounts[world_rank];
 
   // Allocate a local_data vector for each process
   auto local_data = std::vector<chem::molecule>(local_count);
 
-  // Scatter the molecules from rank 0 to all processes
-  void* recvbuf = static_cast<void*>(local_data.data());
-  void* sendbuf = nullptr;
-
-  if (world_rank == 0) {
-    sendbuf = static_cast<void*>(data.data());
-  }
-
-  const int rc_scatter = MPI_Scatter(
+  // Use Scatterv instead of Scatter
+  const int rc_scatterv = MPI_Scatterv(
       world_rank == 0 ? data.data() : nullptr,  // sendbuf
-      local_count, MPI_MOLECULE,
-      local_data.data(),  // recvbuf
-      local_count, MPI_MOLECULE,
-      0, MPI_COMM_WORLD);
-  exit_on_fail(rc_scatter);
+      sendcounts.data(),                         // sendcounts array
+     indexes.data(),                             // displacements array
+      MPI_MOLECULE,                              // sendtype
+      local_data.data(),                         // recvbuf
+      local_count,                               // recvcount
+      MPI_MOLECULE,                              // recvtype
+      0,                                         // root
+      MPI_COMM_WORLD);
+  exit_on_fail(rc_scatterv);
 
   // Each process computes the score for its molecules
   for (auto& molecule: local_data) {
