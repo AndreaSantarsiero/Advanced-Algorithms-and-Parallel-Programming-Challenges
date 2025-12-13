@@ -24,7 +24,7 @@ extern "C" void topk_merge(void* invec, void* inoutvec, int* len, MPI_Datatype* 
   while (result.size() < static_cast<size_t>(K)) {
     // Compare and take the better one
     // operator< means "a < b" is "a is worse than b"
-    if (b[j] < a[i]) {
+    if (a[i] < b[j]) {  // a[i] is better (higher score)
       result.push_back(a[i++]);
     } else {
       result.push_back(b[j++]);
@@ -211,14 +211,10 @@ int main(int argc, char* argv[]) {
   // The process with the output must call this function to display the data. The validator will use those
   // lines to check whether the application provides the correct answer.
 
-  // Filter sentinels from local_data instead
-  local_data.erase(
-      std::remove_if(local_data.begin(), local_data.end(),
-                     [](const chem::molecule& m) {
-                       return m.score == -std::numeric_limits<float>::infinity();
-                     }),
-      local_data.end());
-  print_data(local_data);
+  
+  if (world_rank == 0) {
+    print_data(global_top);
+  }
 
   // clear the MPI environment
   const int rc_finalize = MPI_Finalize();

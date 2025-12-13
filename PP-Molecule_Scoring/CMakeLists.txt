@@ -56,3 +56,18 @@ target_compile_options(main PRIVATE $<$<COMPILE_LANGUAGE:C>:${custom_c_flags}>)
 target_compile_definitions(main PUBLIC "OMPI_SKIP_MPICXX") # OpenMPI
 target_compile_definitions(main PUBLIC "MPICH_SKIP_MPICXX") # MPICH
 target_link_libraries(main PUBLIC MPI::MPI_C)
+
+# Build main2
+list(APPEND source_files2
+  "${source_path}/data.cpp"
+  "${source_path}/main2.cpp"
+  "${source_path}/process.cpp"
+  "${source_path}/mpi_error_check.c"
+)
+
+add_executable(main2 ${header_files} ${source_files2})
+target_include_directories(main2 PRIVATE "${header_path}")
+target_compile_options(main2 PRIVATE $<$<COMPILE_LANGUAGE:C>:${custom_c_flags}>)
+target_compile_definitions(main2 PUBLIC "OMPI_SKIP_MPICXX")
+target_compile_definitions(main2 PUBLIC "MPICH_SKIP_MPICXX")
+target_link_libraries(main2 PUBLIC MPI::MPI_C)
