@@ -1,6 +1,6 @@
-# Advanced Algorithms Challenge – Primality Test (Monte Carlo)
+# Advanced Algorithms Challenge: Primality Test (Monte Carlo)
 
-This repository contains a Monte Carlo–style primality test implemented in C++,
+This repository contains a Monte Carlo-style primality test implemented in C++,
 following the course pseudocode (recursive modular exponentiation with an internal
 check for nontrivial square roots of 1). It uses:
 - Boost Multiprecision (512-bit / 1024-bit integers)
@@ -85,11 +85,11 @@ Interpretation & Notes
 - Real times can vary with CPU scaling, thermal throttling, and system load.
 
 --------------------------------------------------------------------------------
-How to Reproduce Clean Plots (Optional Tips)
+How to Reproduce Clean Plots
 --------------------------------------------------------------------------------
 - Run with higher min time to reduce noise:
   ./primalityTest --benchmark_min_time=0.1
-- Focus on higher bit-lengths (e.g., 128–512) to better expose asymptotic behavior.
+- Focus on higher bit-lengths (e.g., 128-512) to better expose asymptotic behavior.
 - Keep input generation consistent (odd-only, fixed seed for reproducibility).
 - Prefer CPU performance mode (disable aggressive scaling) if you want lower jitter.
 
