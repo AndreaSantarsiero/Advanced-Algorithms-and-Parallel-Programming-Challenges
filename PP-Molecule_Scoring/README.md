@@ -1,4 +1,4 @@
-# Parallel Programming Challenge – MPI Molecule Scoring
+# Parallel Programming Challenge: MPI Molecule Scoring
 
 ## Overview
 
