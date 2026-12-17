@@ -5,7 +5,7 @@ Each challenge focuses on a different algorithmic or computational concept, comb
 
 ---
 
-## Challenge 1 — Monte Carlo Primality Test (Advanced Algorithms)
+## Challenge 1: Monte Carlo Primality Test (Advanced Algorithms)
 
 **Directory:** `AA-Primality_Test/`
 
@@ -16,7 +16,7 @@ Key ideas involved:
 - Recursive modular exponentiation.
 - Detection of *nontrivial square roots of 1 mod n* (as in Miller-style tests).
 - Use of random bases to reduce error probability.
-- Use of Boost Multiprecision for large integers (512–1024 bits).
+- Use of Boost Multiprecision for large integers (512-1024 bits).
 - Runtime measurement and complexity estimation using Google Benchmark.
 
 The program outputs whether a given input number is **“probably prime”** or **“composite”**, following the Monte Carlo correctness guarantees.
@@ -28,7 +28,7 @@ The goal of the challenge is to understand:
 
 ---
 
-## Challenge 2 — Distributed Molecule Scoring with MPI (Parallel Programming)
+## Challenge 2: Distributed Molecule Scoring with MPI (Parallel Programming)
 
 **Directory:** `PP-Molecule_Scoring/`
 
